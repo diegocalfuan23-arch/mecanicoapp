@@ -157,12 +157,25 @@ export const pasos = [
 /** Tarifa de Meta para Chile: confirmar en tu cuenta antes de publicar. */
 export const meta = { respuestasPorChat: 5, gratisAlMes: 1000, usdPorMensaje: 0.02 };
 
-/** 1,5 UF. El monto en pesos es referencial (UF del 26-12-2026): actualízalo al cambiar la UF. */
-export const precio = { uf: "1,5 UF", pesos: "$62.500" };
+/** Los pesos son referenciales (UF del 26-12-2026): actualízalos al cambiar la UF. */
+export const planes = [
+  {
+    nombre: "Básico", uf: "0,9", pesos: "$37.500", chats: 150,
+    incluye: ["Contesta tu WhatsApp", "Agenda las horas", "Recuerda la hora"],
+  },
+  {
+    nombre: "Estándar", uf: "1,9", pesos: "$79.100", chats: 500,
+    incluye: ["Todo lo del Básico", "Avisa que está listo", "Pide la reseña", "Avisa la mantención", "Embudo y consultas"],
+  },
+  {
+    nombre: "Max", uf: "6", pesos: "$249.800", chats: 2500,
+    incluye: ["Todo lo del Estándar", "Hasta 5 sucursales", "Un WhatsApp en cada una"],
+  },
+];
 
 export const preguntas = [
   { p: "¿Tengo que cambiar mi número?", r: "No. Conectas tu número de WhatsApp Business y lo sigues usando en tu celular." },
   { p: "¿Y si da un precio equivocado?", r: "Solo usa los precios que tú cargas. Si falta uno, te pregunta a ti." },
   { p: "Ya uso un sistema en el taller", r: "Sigue con él. MecánicoApp atiende y agenda, tu sistema lleva el resto." },
-  { p: "¿Hay otro cobro?", r: "Sí, el de Meta por usar WhatsApp. Se lo pagas directo a ellos. Puedes calcularlo en la sección de precio." },
+  { p: "¿Hay otro cobro?", r: "Sí, el de Meta por usar WhatsApp. Se lo pagas directo a ellos. Puedes calcularlo junto a los planes." },
 ];
