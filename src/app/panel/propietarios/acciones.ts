@@ -5,6 +5,7 @@ import { eq, and, sql, desc, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { cliente, vehiculo, trabajo, venta, cita } from "@/db/schema";
 import { tallerActual } from "@/lib/taller";
+import { siguienteNumeroCliente } from "@/lib/numero-cliente";
 
 /**
  * Versión liviana de listarPropietarios, sin los joins de autos/deuda —
@@ -91,19 +92,6 @@ export type DatosPropietario = {
   trato: string;
   formaPago?: string;
 };
-
-/**
- * Correlativo de cliente por taller (Cliente #1, #2...), para
- * identificarlo rápido de memoria. Compartido con vehiculos/acciones.ts,
- * que también puede crear un cliente al vuelo desde la ficha del auto.
- */
-export async function siguienteNumeroCliente(tallerId: string) {
-  const [{ ultimo }] = await db
-    .select({ ultimo: sql<number>`coalesce(max(${cliente.numero}), 0)`.mapWith(Number) })
-    .from(cliente)
-    .where(eq(cliente.tallerId, tallerId));
-  return ultimo + 1;
-}
 
 export async function guardarPropietario(datos: DatosPropietario) {
   const tallerId = await tallerActual();

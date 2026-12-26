@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { eq, and, gt, isNull } from "drizzle-orm";
+import { eq, and, gt, isNull, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import {
@@ -197,6 +197,16 @@ async function puedeGestionar(rolObjetivo: Rol) {
   return false;
 }
 
+async function rolDeMiembro(miembroId: string, tallerId: string) {
+  const [m] = await db
+    .select({ rol: miembroTaller.rol })
+    .from(miembroTaller)
+    .where(and(eq(miembroTaller.id, miembroId), eq(miembroTaller.tallerId, tallerId)))
+    .limit(1);
+  if (!m) return null;
+  return m.rol === "jefe_taller" ? ("jefe_taller" as const) : ("mecanico" as const);
+}
+
 export async function crearInvitacion(datos: {
   nombre: string;
   correo: string;
@@ -256,7 +266,7 @@ export async function crearInvitacion(datos: {
   }
 
   const [tallerFila] = await db
-    .select({ nombre: user.name })
+    .select({ nombre: sql<string>`coalesce(${user.taller}, ${user.name})` })
     .from(user)
     .where(eq(user.id, tallerId))
     .limit(1);
@@ -298,6 +308,13 @@ export async function crearInvitacion(datos: {
 export async function cancelarInvitacion(invitacionId: string) {
   const tallerId = await tallerActual();
 
+  const [inv] = await db
+    .select({ rol: invitacionTaller.rol })
+    .from(invitacionTaller)
+    .where(and(eq(invitacionTaller.id, invitacionId), eq(invitacionTaller.tallerId, tallerId)))
+    .limit(1);
+  if (!inv || !(await puedeGestionar(inv.rol === "jefe_taller" ? "jefe_taller" : "mecanico"))) return;
+
   await db
     .delete(invitacionTaller)
     .where(
@@ -324,7 +341,7 @@ export async function obtenerInvitacion(token: string) {
       rolPersonalizadoNombre: rolPersonalizado.nombre,
       expiraEn: invitacionTaller.expiraEn,
       usadaEn: invitacionTaller.usadaEn,
-      tallerNombre: user.name,
+      tallerNombre: sql<string>`coalesce(${user.taller}, ${user.name})`,
     })
     .from(invitacionTaller)
     .innerJoin(user, eq(invitacionTaller.tallerId, user.id))
@@ -408,11 +425,15 @@ export async function cambiarRol(miembroId: string, rol: Rol) {
   const tallerId = await tallerActual();
   const nuevoRol = rol === "jefe_taller" ? "jefe_taller" : "mecanico";
 
-  if (!(await puedeGestionar(nuevoRol))) {
+  // También cuenta el rol que tiene hoy: un jefe no puede bajar a otro jefe.
+  const actual = await rolDeMiembro(miembroId, tallerId);
+  if (!actual) return { error: "Esa persona ya no está en el equipo." };
+
+  if (!(await puedeGestionar(nuevoRol)) || !(await puedeGestionar(actual))) {
     return {
       error:
-        nuevoRol === "jefe_taller"
-          ? "Solo el dueño del taller puede nombrar jefes de taller."
+        nuevoRol === "jefe_taller" || actual === "jefe_taller"
+          ? "Solo el dueño del taller puede cambiar a un jefe de taller."
           : "No tienes permiso para cambiar roles.",
     };
   }
@@ -525,6 +546,10 @@ export async function asignarPermisosIndividuales(
  */
 export async function cambiarVePagos(miembroId: string, vePagos: boolean) {
   const tallerId = await tallerActual();
+
+  // Sin esto, cualquiera podía darse acceso a Pagos a sí mismo.
+  const actual = await rolDeMiembro(miembroId, tallerId);
+  if (!actual || !(await puedeGestionar(actual))) return;
 
   await db
     .update(miembroTaller)

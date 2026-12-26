@@ -26,6 +26,8 @@ export function soloDigitos(valor: string) {
 }
 
 const FECHA = new Intl.DateTimeFormat("es-CL", {
+  // Fija: el servidor corre en UTC y de noche mostraba el día siguiente.
+  timeZone: "America/Santiago",
   day: "2-digit",
   month: "short",
   year: "numeric",

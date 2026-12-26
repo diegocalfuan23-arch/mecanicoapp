@@ -5,6 +5,7 @@ import { eq, and, asc, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { compra, itemCompra, proveedor, parte, itemServicio, movimientoCaja } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
+import { sonDelTaller } from "@/lib/pertenencia";
 
 function id() {
   return crypto.randomUUID();
@@ -200,7 +201,16 @@ export async function crearCompra(datos: {
   const fecha = new Date(`${datos.fechaIso}T12:00:00`);
   if (Number.isNaN(fecha.getTime())) return { error: "Fecha inválida." };
 
+  if (
+    !(await sonDelTaller("proveedor", tallerId, [datos.proveedorId])) ||
+    !(await sonDelTaller("parte", tallerId, items.map((i) => i.parteId)))
+  ) {
+    return { error: "Vuelve a elegir el proveedor y los repuestos." };
+  }
+
   const { subtotal, impuesto, total } = await calcularTotales(items);
+  // Una compra que nace anulada queda como registro, pero nada llegó.
+  const suma = datos.estado !== "anulada";
 
   const [{ ultimo }] = await db
     .select({
@@ -256,13 +266,13 @@ export async function crearCompra(datos: {
           nombre: linea.descripcion.trim(),
           sku: linea.sku?.trim() || null,
           codigo: linea.codigo?.trim() || null,
-          stock: cantidad,
+          stock: suma ? cantidad : 0,
           costo: Math.round(linea.costoUnitario),
           precio: linea.precioVenta ? Math.round(linea.precioVenta) : 0,
         });
         parteIdPorLinea.set(idx, nuevaParteId);
       }
-    } else if (linea.origen === "inventario" && linea.parteId) {
+    } else if (suma && linea.origen === "inventario" && linea.parteId) {
       await db
         .update(parte)
         .set({
@@ -356,10 +366,26 @@ export async function cambiarEstadoCompra(compraId: string, estado: EstadoCompra
     });
   }
 
+  // Dejó de estar pagada: el egreso se compensa con un ingreso de hoy, en
+  // vez de borrarlo, para no alterar una caja que quizás ya se cerró.
+  if (actual.estado === "pagada") {
+    await db.insert(movimientoCaja).values({
+      id: id(),
+      tallerId,
+      tipo: "ingreso",
+      monto: actual.total,
+      descripcion: `Reverso compra C-${actual.numero}`,
+      referencia: actual.folio || null,
+      categoria: "compra",
+      fecha: new Date(),
+    });
+  }
+
   // Anular una compra revierte el stock que había sumado al
   // registrarla — sin esto, anular dejaría stock fantasma que nunca
   // llegó (o que se está devolviendo al proveedor).
-  if (estado === "anulada" && actual.estado !== "anulada") {
+  // Reactivarla lo vuelve a sumar.
+  if (estado === "anulada" || actual.estado === "anulada") {
     const items = await db
       .select({
         origen: itemCompra.origen,
@@ -374,7 +400,9 @@ export async function cambiarEstadoCompra(compraId: string, estado: EstadoCompra
         await db
           .update(parte)
           .set({
-            stock: sql`greatest(0, ${parte.stock} - ${linea.cantidad})`,
+            stock: estado === "anulada"
+                ? sql`greatest(0, ${parte.stock} - ${linea.cantidad})`
+                : sql`${parte.stock} + ${linea.cantidad}`,
             updatedAt: new Date(),
           })
           .where(and(eq(parte.id, linea.parteId), eq(parte.tallerId, tallerId)));

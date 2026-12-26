@@ -4,9 +4,14 @@ import { revalidatePath } from "next/cache";
 import { eq, and, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { parte, itemServicio } from "@/db/schema";
-import { tallerActual, tienePlan } from "@/lib/taller";
+import { tallerActual, tienePlan, puedeVerInventario } from "@/lib/taller";
 
 export type TipoItemServicio = "servicio" | "mano_obra";
+
+/** Plan con inventario y permiso: lo mismo que exige la página. */
+async function puedeEditarInventario() {
+  return (await tienePlan("inventario")) && (await puedeVerInventario());
+}
 
 /**
  * Vacío si el taller no tiene el Plan Serviteca — así cualquier
@@ -44,8 +49,8 @@ export async function guardarInsumo(datos: {
   costo: string;
   precio: string;
 }) {
-  if (!(await tienePlan("inventario"))) {
-    return { error: "El inventario no está disponible en tu plan." };
+  if (!(await puedeEditarInventario())) {
+    return { error: "No tienes acceso para cambiar el inventario." };
   }
 
   const tallerId = await tallerActual();
@@ -81,8 +86,8 @@ export async function actualizarInsumo(
     precio: string;
   }
 ) {
-  if (!(await tienePlan("inventario"))) {
-    return { error: "El inventario no está disponible en tu plan." };
+  if (!(await puedeEditarInventario())) {
+    return { error: "No tienes acceso para cambiar el inventario." };
   }
 
   const tallerId = await tallerActual();
@@ -109,7 +114,7 @@ export async function actualizarInsumo(
 }
 
 export async function eliminarInsumo(insumoId: string) {
-  if (!(await tienePlan("inventario"))) return;
+  if (!(await puedeEditarInventario())) return;
 
   const tallerId = await tallerActual();
 
@@ -157,8 +162,8 @@ export async function guardarServicio(datos: {
   tarifaHora: string;
   horasPorDefecto: string;
 }) {
-  if (!(await tienePlan("inventario"))) {
-    return { error: "El inventario no está disponible en tu plan." };
+  if (!(await puedeEditarInventario())) {
+    return { error: "No tienes acceso para cambiar el inventario." };
   }
 
   const tallerId = await tallerActual();
@@ -201,8 +206,8 @@ export async function actualizarServicio(
     horasPorDefecto: string;
   }
 ) {
-  if (!(await tienePlan("inventario"))) {
-    return { error: "El inventario no está disponible en tu plan." };
+  if (!(await puedeEditarInventario())) {
+    return { error: "No tienes acceso para cambiar el inventario." };
   }
 
   const tallerId = await tallerActual();
@@ -237,7 +242,7 @@ export async function actualizarServicio(
 }
 
 export async function eliminarServicio(itemId: string) {
-  if (!(await tienePlan("inventario"))) return;
+  if (!(await puedeEditarInventario())) return;
 
   const tallerId = await tallerActual();
 

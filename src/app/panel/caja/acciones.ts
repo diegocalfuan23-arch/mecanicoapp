@@ -12,7 +12,7 @@ import {
   cierreCaja,
   user,
 } from "@/db/schema";
-import { tallerActual, tienePlan } from "@/lib/taller";
+import { tallerActual, tienePlan, puedeVerPagos } from "@/lib/taller";
 import { auth } from "@/lib/auth";
 
 // Chile no tiene un offset fijo (cambia con el horario de verano), así
@@ -45,6 +45,11 @@ function finDia(fecha: Date) {
   const offset = offsetChile(fecha);
   const soloFecha = fecha.toISOString().slice(0, 10);
   return new Date(`${soloFecha}T23:59:59.999${offset >= 0 ? "+" : "-"}${String(Math.abs(offset)).padStart(2, "0")}:00`);
+}
+
+/** Plan con Caja y permiso para ver montos: lo mismo que exige la página. */
+async function puedeUsarCaja() {
+  return (await tienePlan("impresionOrden")) && (await puedeVerPagos());
 }
 
 /**
@@ -87,23 +92,18 @@ async function ingresosAutomaticosDelDia(tallerId: string, fecha: Date) {
   return deOrdenes.monto + deVentas.monto;
 }
 
-/**
- * Suma neta (ingresos - egresos) de movimientos manuales de caja en
- * un rango — se usa tanto para el día actual como para el disponible
- * anterior (todo lo que pasó antes de hoy, desde el último cierre).
- */
-async function netoMovimientosManuales(
+/** Lo anotado a mano en un rango: lo que entró y lo que salió, por separado. */
+async function movimientosManuales(
   tallerId: string,
   desde: Date,
   hasta: Date
 ) {
+  const suma = (tipo: "ingreso" | "egreso") =>
+    sql<number>`coalesce(sum(${movimientoCaja.monto}) filter (where ${movimientoCaja.tipo} = ${tipo}), 0)`.mapWith(
+      Number
+    );
   const [fila] = await db
-    .select({
-      neto: sql<number>`coalesce(sum(
-        case when ${movimientoCaja.tipo} = 'ingreso'
-        then ${movimientoCaja.monto} else -${movimientoCaja.monto} end
-      ), 0)`.mapWith(Number),
-    })
+    .select({ ingresos: suma("ingreso"), egresos: suma("egreso") })
     .from(movimientoCaja)
     .where(
       and(
@@ -112,7 +112,7 @@ async function netoMovimientosManuales(
         lt(movimientoCaja.fecha, hasta)
       )
     );
-  return fila.neto;
+  return fila;
 }
 
 /**
@@ -146,11 +146,12 @@ async function disponibleAnterior(tallerId: string, fecha: Date) {
   while (cursor < desdeDia) {
     const finCursor = finDia(cursor);
     acumulado += await ingresosAutomaticosDelDia(tallerId, cursor);
-    acumulado += await netoMovimientosManuales(
+    const manual = await movimientosManuales(
       tallerId,
       inicioDia(cursor),
       finCursor
     );
+    acumulado += manual.ingresos - manual.egresos;
     cursor.setDate(cursor.getDate() + 1);
   }
 
@@ -158,23 +159,21 @@ async function disponibleAnterior(tallerId: string, fecha: Date) {
 }
 
 export async function resumenDia(fechaIso: string) {
-  if (!(await tienePlan("impresionOrden"))) {
-    return { error: "Esta función es del Plan Serviteca." };
+  if (!(await puedeUsarCaja())) {
+    return { error: "No tienes acceso a Caja." };
   }
 
   const tallerId = await tallerActual();
   const fecha = new Date(fechaIso);
 
-  const [ingresosAuto, netoManual, anterior] = await Promise.all([
+  const [ingresosAuto, manual, anterior] = await Promise.all([
     ingresosAutomaticosDelDia(tallerId, fecha),
-    netoMovimientosManuales(tallerId, inicioDia(fecha), finDia(fecha)),
+    movimientosManuales(tallerId, inicioDia(fecha), finDia(fecha)),
     disponibleAnterior(tallerId, fecha),
   ]);
 
-  const ingresosManuales = netoManual > 0 ? netoManual : 0;
-  const egresosManuales = netoManual < 0 ? -netoManual : 0;
-  const totalIngresos = ingresosAuto + ingresosManuales;
-  const totalEgresos = egresosManuales;
+  const totalIngresos = ingresosAuto + manual.ingresos;
+  const totalEgresos = manual.egresos;
 
   const [cierre] = await db
     .select({
@@ -215,7 +214,7 @@ export type MovimientoDia = {
 };
 
 export async function listarMovimientosDia(fechaIso: string) {
-  if (!(await tienePlan("impresionOrden"))) return [];
+  if (!(await puedeUsarCaja())) return [];
 
   const tallerId = await tallerActual();
   const fecha = new Date(fechaIso);
@@ -318,8 +317,8 @@ export async function registrarMovimiento(datos: {
   medioPago?: string;
   notas?: string;
 }) {
-  if (!(await tienePlan("impresionOrden"))) {
-    return { error: "Esta función es del Plan Serviteca." };
+  if (!(await puedeUsarCaja())) {
+    return { error: "No tienes acceso a Caja." };
   }
 
   const tallerId = await tallerActual();
@@ -354,8 +353,8 @@ export async function registrarMovimiento(datos: {
 }
 
 export async function cerrarCaja(fechaIso: string, comentario?: string) {
-  if (!(await tienePlan("impresionOrden"))) {
-    return { error: "Esta función es del Plan Serviteca." };
+  if (!(await puedeUsarCaja())) {
+    return { error: "No tienes acceso a Caja." };
   }
 
   const tallerId = await tallerActual();

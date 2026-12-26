@@ -1,12 +1,13 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { eq, and, ne, desc, count, sql } from "drizzle-orm";
+import { eq, and, ne, desc, count, gte, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { vehiculo, cliente, trabajo, abono } from "@/db/schema";
 import { tallerActual, puedeVerPagos } from "@/lib/taller";
 import { pesos } from "@/lib/formato";
+import { inicioDeMes } from "@/lib/hora-chile";
 import { ESTADOS } from "./ordenes/estados";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -43,9 +44,7 @@ export default async function Panel() {
   // igual vería cuánto deben los clientes acá en Inicio.
   const vePagos = await puedeVerPagos();
 
-  const inicioMes = new Date();
-  inicioMes.setDate(1);
-  inicioMes.setHours(0, 0, 0, 0);
+  const inicioMes = inicioDeMes();
 
   const [
     [abiertas],
@@ -91,7 +90,7 @@ export default async function Panel() {
           .from(abono)
           .innerJoin(trabajo, eq(abono.trabajoId, trabajo.id))
           .where(
-            and(eq(trabajo.tallerId, tallerId), sql`${abono.fecha} >= ${inicioMes}`)
+            and(eq(trabajo.tallerId, tallerId), gte(abono.fecha, inicioMes))
           )
       : [{ monto: 0 }],
     db

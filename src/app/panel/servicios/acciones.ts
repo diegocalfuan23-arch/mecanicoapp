@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { servicioTaller, parte } from "@/db/schema";
-import { tallerActual, tienePlan } from "@/lib/taller";
+import { tallerActual, tienePlan, puedeVerInventario } from "@/lib/taller";
 
 /**
  * Vacío si el taller no tiene Plan Serviteca — así cualquier pantalla
@@ -38,8 +38,8 @@ export async function crearServicio(datos: {
   etiqueta: string;
   parteId: string | null;
 }) {
-  if (!(await tienePlan("impresionOrden"))) {
-    return { error: "Los servicios no están disponibles en tu plan." };
+  if (!(await tienePlan("impresionOrden")) || !(await puedeVerInventario())) {
+    return { error: "No tienes acceso para cambiar los servicios." };
   }
 
   const tallerId = await tallerActual();
@@ -82,8 +82,8 @@ export async function editarServicio(
     parteId: string | null;
   }
 ) {
-  if (!(await tienePlan("impresionOrden"))) {
-    return { error: "Los servicios no están disponibles en tu plan." };
+  if (!(await tienePlan("impresionOrden")) || !(await puedeVerInventario())) {
+    return { error: "No tienes acceso para cambiar los servicios." };
   }
 
   const tallerId = await tallerActual();
@@ -109,7 +109,7 @@ export async function editarServicio(
 }
 
 export async function eliminarServicio(id: string) {
-  if (!(await tienePlan("impresionOrden"))) return;
+  if (!(await tienePlan("impresionOrden")) || !(await puedeVerInventario())) return;
 
   const tallerId = await tallerActual();
 

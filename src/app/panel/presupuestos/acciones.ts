@@ -12,7 +12,7 @@ import {
   parteUsada,
 } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
-import { siguienteNumeroCliente } from "@/app/panel/propietarios/acciones";
+import { siguienteNumeroCliente } from "@/lib/numero-cliente";
 
 function id() {
   return crypto.randomUUID();

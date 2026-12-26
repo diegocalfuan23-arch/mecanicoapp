@@ -18,6 +18,7 @@ import {
 
 const tecnico = alias(user, "tecnico");
 import { tallerActual, tienePlan } from "@/lib/taller";
+import { sonDelTaller } from "@/lib/pertenencia";
 
 export async function listarOrdenes() {
   const tallerId = await tallerActual();
@@ -83,8 +84,11 @@ export async function obtenerOrden(ordenId: string) {
       estadoPago: trabajo.estadoPago,
       metodoPago: trabajo.metodoPago,
       cuotas: trabajo.cuotas,
+      manoObra: trabajo.manoObra,
       manoObraFreno: trabajo.manoObraFreno,
+      repuestos: trabajo.repuestos,
       cargoTraslado: trabajo.cargoTraslado,
+      iva: trabajo.iva,
       total: trabajo.total,
       abonado: trabajo.abonado,
       fecha: trabajo.fecha,
@@ -295,6 +299,12 @@ export async function abrirOrden(datos: {
   if (!datos.vehiculoId) {
     return { error: "Elige un vehículo." };
   }
+  if (
+    !(await sonDelTaller("vehiculo", tallerId, [datos.vehiculoId])) ||
+    !(await sonDelTaller("parte", tallerId, (datos.piezas ?? []).map((p) => p.parteId)))
+  ) {
+    return { error: "Vuelve a elegir el vehículo y los repuestos." };
+  }
 
   // Correlativo por taller
   const [{ ultimo }] = await db
@@ -386,9 +396,13 @@ export async function editarOrdenAbierta(
       diagnostico: datos.diagnostico.trim() || null,
       descripcion: datos.descripcion.trim() || null,
       // Mutuamente excluyentes: un técnico con cuenta (id) o un
-      // nombre libre para quien no la tiene, nunca ambos.
-      tecnicoId: datos.tecnicoId || null,
-      tecnicoNombre: datos.tecnicoId ? null : datos.tecnicoNombre?.trim() || null,
+      // nombre libre para quien no la tiene, nunca ambos. Si no viene
+      // ninguno no se toca: guardar otro campo borraba al técnico.
+      ...(datos.tecnicoId
+        ? { tecnicoId: datos.tecnicoId, tecnicoNombre: null }
+        : datos.tecnicoNombre !== undefined
+          ? { tecnicoId: null, tecnicoNombre: datos.tecnicoNombre.trim() || null }
+          : {}),
       ...(datos.fotos !== undefined ? { fotos: datos.fotos } : {}),
       ...(datos.manoObraFreno !== undefined
         ? { manoObraFreno: Number(datos.manoObraFreno) || 0 }
@@ -396,8 +410,12 @@ export async function editarOrdenAbierta(
       ...(datos.cargoTraslado !== undefined
         ? { cargoTraslado: Number(datos.cargoTraslado) || 0 }
         : {}),
+      // En una orden ya cerrada el pago cambia solo con cerrarOrden() o
+      // en Pagos: acá quedaría "pagada" sin ningún cobro registrado.
       ...(datos.estadoPago !== undefined
-        ? { estadoPago: datos.estadoPago }
+        ? {
+            estadoPago: sql`case when ${trabajo.estado} in ('terminado', 'entregado') then ${trabajo.estadoPago} else ${datos.estadoPago} end`,
+          }
         : {}),
       updatedAt: new Date(),
     })
@@ -668,6 +686,17 @@ export async function cerrarOrden(datos: {
 }) {
   const tallerId = await tallerActual();
 
+  const [previa] = await db
+    .select({
+      estado: trabajo.estado,
+      estadoPago: trabajo.estadoPago,
+      fechaPago: trabajo.fechaPago,
+    })
+    .from(trabajo)
+    .where(and(eq(trabajo.id, datos.ordenId), eq(trabajo.tallerId, tallerId)))
+    .limit(1);
+  if (!previa) return { error: "No se encontró esa orden." };
+
   // parteId viene del cliente: sin el Plan Serviteca, aunque alguien
   // fuerce el envío de un parteId no se descuenta nada del inventario
   // de nadie — se guarda igual como repuesto puntual (sin id).
@@ -703,18 +732,28 @@ export async function cerrarOrden(datos: {
     return { error: "Escribe qué se hizo." };
   }
 
-  // Si quedó fiado pero entregó algo ahora, el estado real es "abonado":
-  // debe una parte, no el total.
-  const montoAbonado = Math.min(
-    Math.max(Number(datos.montoAbonado) || 0, 0),
-    total
-  );
+  if (!(await sonDelTaller("parte", tallerId, piezas.map((p) => p.parteId)))) {
+    return { error: "Vuelve a elegir los repuestos del inventario." };
+  }
+
+  // Lo que ya se cobró de esta orden. Si estaba pagada y ahora se marca
+  // fiada, fue un error al cerrarla: ese cobro no existió.
+  const [{ cobrado }] = await db
+    .select({ cobrado: sql<number>`coalesce(sum(${abono.monto}), 0)`.mapWith(Number) })
+    .from(abono)
+    .where(eq(abono.trabajoId, datos.ordenId));
+  const pagada = datos.estadoPago === "pagado";
+  const recibido = !pagada && previa.estadoPago === "pagado" ? 0 : cobrado;
+
+  const abonado = pagada
+    ? total
+    : Math.min(recibido + Math.max(Number(datos.montoAbonado) || 0, 0), total);
   const estadoPago =
-    datos.estadoPago === "fiado" && montoAbonado > 0
-      ? "abonado"
-      : datos.estadoPago;
-  const abonado =
-    estadoPago === "pagado" ? total : estadoPago === "abonado" ? montoAbonado : 0;
+    pagada || (total > 0 && abonado >= total)
+      ? "pagado"
+      : abonado > 0
+        ? "abonado"
+        : "fiado";
 
   // Método de pago (y cuotas si es crédito): solo tiene sentido si
   // quedó pagado, y es Plan Serviteca — igual que servicios/manoObraFreno,
@@ -744,8 +783,9 @@ export async function cerrarOrden(datos: {
       abonado,
       metodoPago,
       cuotas,
-      fechaPago: estadoPago === "pagado" ? new Date() : null,
-      estado: "terminado",
+      fechaPago: estadoPago === "pagado" ? (previa.fechaPago ?? new Date()) : null,
+      // Corregir una orden ya entregada no la devuelve al taller.
+      estado: previa.estado === "entregado" ? "entregado" : "terminado",
       updatedAt: new Date(),
     })
     .where(and(eq(trabajo.id, datos.ordenId), eq(trabajo.tallerId, tallerId)));
@@ -753,13 +793,19 @@ export async function cerrarOrden(datos: {
   // Cerrar como pagado o con abono es un cobro y tiene que quedar
   // registrado: si no, el trabajo figura con plata recibida pero
   // "Cobrado este mes" no lo cuenta.
-  await db.delete(abono).where(eq(abono.trabajoId, datos.ordenId));
+  // Los cobros anteriores conservan su fecha: solo se agrega la
+  // diferencia. Se rehacen únicamente si ahora corresponde menos.
+  const rehacer = abonado < cobrado;
+  if (rehacer) {
+    await db.delete(abono).where(eq(abono.trabajoId, datos.ordenId));
+  }
+  const nuevo = rehacer ? abonado : abonado - cobrado;
 
-  if (abonado > 0) {
+  if (nuevo > 0) {
     await db.insert(abono).values({
       id: crypto.randomUUID(),
       trabajoId: datos.ordenId,
-      monto: abonado,
+      monto: nuevo,
       nota: estadoPago === "pagado" ? "Pagado al entregar" : "Abono al entregar",
     });
   }
@@ -778,7 +824,7 @@ export async function cerrarOrden(datos: {
       await db
         .update(parte)
         .set({ stock: sql`${parte.stock} + ${anterior.cantidad}` })
-        .where(eq(parte.id, anterior.parteId));
+        .where(and(eq(parte.id, anterior.parteId), eq(parte.tallerId, tallerId)));
     }
   }
 
@@ -806,7 +852,7 @@ export async function cerrarOrden(datos: {
         await db
           .update(parte)
           .set({ stock: sql`${parte.stock} - ${Number(p.cantidad) || 1}` })
-          .where(eq(parte.id, p.parteId));
+          .where(and(eq(parte.id, p.parteId), eq(parte.tallerId, tallerId)));
       }
     }
   }

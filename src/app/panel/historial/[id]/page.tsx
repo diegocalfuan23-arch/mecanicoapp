@@ -74,7 +74,7 @@ export default async function FichaVehiculo({
             </span>
           </div>
           <p className="mt-2 text-[14px] text-muted-foreground">
-            {datos.propietario ?? "Sin dueño registrado"}
+            {datos.propietario ?? (esPropio ? "Sin dueño registrado" : "Atendido en otro taller")}
             {datos.copropietario && ` · también retira ${datos.copropietario}`}
           </p>
         </div>

@@ -15,7 +15,7 @@ export function TextoPrivacidad() {
         Política de privacidad
       </h1>
       <p className="mt-2 text-[13px] text-muted-foreground">
-        Última actualización: agosto de 2026
+        Última actualización: diciembre de 2026
       </p>
 
       <div className="mt-8 flex flex-col gap-8 text-[15px] leading-relaxed">
@@ -48,6 +48,12 @@ export function TextoPrivacidad() {
             <strong className="text-foreground">De las reparaciones:</strong>{" "}
             qué se reportó, qué se hizo, repuestos, montos cobrados y estado
             de pago.
+          </p>
+          <p className="mt-2 text-muted-foreground">
+            <strong className="text-foreground">
+              De quien pide una prueba en la portada:
+            </strong>{" "}
+            nombre, taller y WhatsApp, solo para contactarlo.
           </p>
           <p className="mt-2 text-muted-foreground">
             <strong className="text-foreground">Del asistente por voz:</strong>{" "}
@@ -95,8 +101,9 @@ export function TextoPrivacidad() {
           <h2 className="text-lg font-medium">Con quién más se comparte</h2>
           <p className="mt-2 text-muted-foreground">
             Usamos servicios de terceros para que la app funcione: Neon
-            (base de datos), Vercel (servidor), UploadThing (fotos) y OpenAI
-            (transcripción de voz y asistente). Cada uno trata los datos
+            (base de datos), Vercel (servidor), UploadThing (fotos), OpenAI
+            (transcripción de voz y asistente), Resend (correos) y GetAPI
+            (datos del auto por patente). Cada uno trata los datos
             solo para prestar su servicio.
           </p>
         </section>

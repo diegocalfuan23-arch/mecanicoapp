@@ -5,6 +5,8 @@ import { eq, and, gte, lt, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { cita, cliente, vehiculo, itemServicio, user, miembroTaller } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
+import { enChile, sumarDias } from "@/lib/hora-chile";
+import { sonDelTaller } from "@/lib/pertenencia";
 
 function id() {
   return crypto.randomUUID();
@@ -103,9 +105,10 @@ export async function listarServiciosParaCita() {
  * mes) — la vista de calendario mensual pinta el mes completo de una vez.
  */
 export async function listarCitasDelMes(fechaIso: string) {
-  const fecha = new Date(`${fechaIso}T00:00:00`);
-  const desde = new Date(fecha.getFullYear(), fecha.getMonth(), 1);
-  const hasta = new Date(fecha.getFullYear(), fecha.getMonth() + 1, 1);
+  const [anio, mes] = fechaIso.split("-").map(Number);
+  const siguiente = new Date(Date.UTC(anio, mes, 1)).toISOString().slice(0, 10);
+  const desde = enChile(`${fechaIso.slice(0, 7)}-01`);
+  const hasta = enChile(siguiente);
   return listarCitasEntre(desde, hasta);
 }
 
@@ -115,15 +118,15 @@ export async function listarCitasDelMes(fechaIso: string) {
  * listarCitasDelMes.
  */
 export async function listarCitasDeSemana(lunesIso: string) {
-  const desde = new Date(`${lunesIso}T00:00:00`);
-  const hasta = new Date(desde.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const desde = enChile(lunesIso);
+  const hasta = enChile(sumarDias(lunesIso, 7));
   return listarCitasEntre(desde, hasta);
 }
 
 /** Citas de un solo día — usado por la vista diaria. */
 export async function listarCitasDeDia(diaIso: string) {
-  const desde = new Date(`${diaIso}T00:00:00`);
-  const hasta = new Date(desde.getTime() + 24 * 60 * 60 * 1000);
+  const desde = enChile(diaIso);
+  const hasta = enChile(sumarDias(diaIso, 1));
   return listarCitasEntre(desde, hasta);
 }
 
@@ -156,20 +159,29 @@ export async function crearCita(datos: {
     return { error: "Elige fecha y hora." };
   }
 
-  const fecha = new Date(`${datos.fechaIso}T${datos.hora}:00`);
+  const fecha = enChile(datos.fechaIso, datos.hora);
   if (Number.isNaN(fecha.getTime())) {
     return { error: "Fecha u hora inválida." };
   }
 
   let fechaFin: Date | null = null;
   if (datos.horaFin) {
-    fechaFin = new Date(`${datos.fechaIso}T${datos.horaFin}:00`);
+    fechaFin = enChile(datos.fechaIso, datos.horaFin);
     if (Number.isNaN(fechaFin.getTime())) {
       return { error: "Hora de fin inválida." };
     }
     if (fechaFin <= fecha) {
       return { error: "La hora de fin debe ser después del inicio." };
     }
+  }
+
+  const propios = await Promise.all([
+    sonDelTaller("cliente", tallerId, [datos.clienteId]),
+    sonDelTaller("vehiculo", tallerId, [datos.vehiculoId]),
+    sonDelTaller("itemServicio", tallerId, [datos.servicioId]),
+  ]);
+  if (propios.includes(false)) {
+    return { error: "Vuelve a elegir el cliente, el vehículo o el servicio." };
   }
 
   await db.insert(cita).values({

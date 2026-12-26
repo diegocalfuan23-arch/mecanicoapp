@@ -5,7 +5,8 @@ import { eq, and, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { vehiculo, cliente, trabajo, vehiculoExterno } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
-import { siguienteNumeroCliente } from "@/app/panel/propietarios/acciones";
+import { siguienteNumeroCliente } from "@/lib/numero-cliente";
+import { sonDelTaller } from "@/lib/pertenencia";
 import { TIPOS_VEHICULO } from "@/lib/tipos-vehiculo";
 
 function id() {
@@ -355,6 +356,9 @@ export async function actualizarVehiculo(
     return { error: `La patente ${patente} ya está en otra ficha.` };
   }
 
+  if (!(await sonDelTaller("cliente", tallerId, [datos.propietarioId]))) {
+    return { error: "Vuelve a elegir al dueño." };
+  }
   const propietarioId = await resolverPropietarioId(tallerId, datos);
 
   await db
@@ -440,6 +444,9 @@ export async function guardarVehiculo(datos: DatosVehiculo) {
     return { error: `La patente ${patente} ya está registrada.` };
   }
 
+  if (!(await sonDelTaller("cliente", tallerId, [datos.propietarioId]))) {
+    return { error: "Vuelve a elegir al dueño." };
+  }
   const propietarioId = await resolverPropietarioId(tallerId, datos);
 
   await db.insert(vehiculo).values({

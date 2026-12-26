@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { eq, and, ne, sql, desc, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { trabajo, vehiculo, cliente, abono, venta } from "@/db/schema";
-import { tallerActual } from "@/lib/taller";
+import { tallerActual, puedeVerPagos } from "@/lib/taller";
+import { inicioDeMes } from "@/lib/hora-chile";
 
 /** Trabajos con saldo pendiente: los fiados y los abonados a medias. */
 export async function listarDeudas() {
+  if (!(await puedeVerPagos())) return [];
   const tallerId = await tallerActual();
 
   return db
@@ -32,6 +34,7 @@ export async function listarDeudas() {
 }
 
 export async function resumenDeuda() {
+  if (!(await puedeVerPagos())) return { pendiente: 0, cuantos: 0 };
   const tallerId = await tallerActual();
 
   const [fila] = await db
@@ -49,6 +52,7 @@ export async function resumenDeuda() {
 
 /** Cada cobro que entró, del más nuevo al más viejo. */
 export async function listarCobros() {
+  if (!(await puedeVerPagos())) return [];
   const tallerId = await tallerActual();
 
   return db
@@ -80,9 +84,9 @@ export async function listarCobros() {
  * forzarse esa relación solo para que cuente acá.
  */
 export async function cobradoDelMes() {
+  if (!(await puedeVerPagos())) return { monto: 0, cuantos: 0 };
   const tallerId = await tallerActual();
-  const ahora = new Date();
-  const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+  const inicio = inicioDeMes();
 
   const [deOrdenes] = await db
     .select({
@@ -114,6 +118,9 @@ export async function cobradoDelMes() {
 }
 
 export async function registrarAbono(trabajoId: string, monto: number) {
+  if (!(await puedeVerPagos())) {
+    return { error: "No tienes acceso a Pagos." };
+  }
   const tallerId = await tallerActual();
 
   const [actual] = await db
@@ -128,7 +135,7 @@ export async function registrarAbono(trabajoId: string, monto: number) {
   if (!actual) return { error: "No se encontró ese trabajo." };
 
   const saldo = actual.total - actual.abonado;
-  if (monto <= 0) return { error: "El monto debe ser mayor a cero." };
+  if (!Number.isInteger(monto) || monto <= 0) return { error: "El monto debe ser mayor a cero." };
   if (monto > saldo) {
     return { error: `El saldo es ${saldo.toLocaleString("es-CL")}. No puede abonar más.` };
   }
@@ -159,6 +166,9 @@ export async function registrarAbono(trabajoId: string, monto: number) {
 
 /** Marca el trabajo como pagado por completo. */
 export async function saldarTrabajo(trabajoId: string) {
+  if (!(await puedeVerPagos())) {
+    return { error: "No tienes acceso a Pagos." };
+  }
   const tallerId = await tallerActual();
 
   const [actual] = await db
@@ -194,9 +204,13 @@ export async function saldarTrabajo(trabajoId: string) {
 }
 
 export async function historialAbonos(trabajoId: string) {
+  if (!(await puedeVerPagos())) return [];
+  const tallerId = await tallerActual();
+
   return db
     .select({ id: abono.id, monto: abono.monto, fecha: abono.fecha })
     .from(abono)
-    .where(eq(abono.trabajoId, trabajoId))
+    .innerJoin(trabajo, eq(abono.trabajoId, trabajo.id))
+    .where(and(eq(abono.trabajoId, trabajoId), eq(trabajo.tallerId, tallerId)))
     .orderBy(desc(abono.fecha));
 }

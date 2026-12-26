@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { venta, itemVenta, parte, cliente } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
@@ -35,7 +35,12 @@ export async function crearVenta(datos: {
   }
 
   const tallerId = await tallerActual();
-  const items = datos.items.filter((i) => i.nombre.trim());
+  const items = datos.items
+    .filter((i) => i.nombre.trim())
+    .map((i) => ({ ...i, precioUnitario: Math.round(i.precioUnitario) }));
+  if (items.some((i) => !(Number.isInteger(i.cantidad) && i.cantidad > 0 && i.precioUnitario >= 0))) {
+    return { error: "Revisa las cantidades y los precios." };
+  }
   if (items.length === 0) {
     return { error: "Agrega al menos un ítem al carrito." };
   }
@@ -70,14 +75,18 @@ export async function crearVenta(datos: {
     const partes = await db
       .select({ id: parte.id, nombre: parte.nombre, stock: parte.stock })
       .from(parte)
-      .where(and(eq(parte.tallerId, tallerId), sql`${parte.id} = any(${idsPartes})`));
+      .where(and(eq(parte.tallerId, tallerId), inArray(parte.id, idsPartes)));
 
     const stockPorId = new Map(partes.map((p) => [p.id, p]));
+    // Un repuesto puede venir en dos líneas: el stock se compara con la suma.
+    const pedido = new Map<string, number>();
     for (const item of items) {
       if (!item.parteId) continue;
+      const cantidad = (pedido.get(item.parteId) ?? 0) + item.cantidad;
+      pedido.set(item.parteId, cantidad);
       const real = stockPorId.get(item.parteId);
       if (!real) return { error: `No se encontró "${item.nombre}" en inventario.` };
-      if (yaEntregada && real.stock < item.cantidad) {
+      if (yaEntregada && real.stock < cantidad) {
         return {
           error: `Sin stock suficiente de "${real.nombre}" (quedan ${real.stock}).`,
         };
@@ -107,7 +116,23 @@ export async function crearVenta(datos: {
 
   const ventaId = id();
 
-  await db.insert(venta).values({
+  const descuentos = yaEntregada
+    ? items.flatMap((item) =>
+        item.parteId
+          ? [
+              db
+                .update(parte)
+                .set({ stock: sql`${parte.stock} - ${item.cantidad}` })
+                .where(and(eq(parte.id, item.parteId), eq(parte.tallerId, tallerId))),
+            ]
+          : []
+      )
+    : [];
+
+  // Todo junto o nada: una venta no puede quedar sin ítems ni sin
+  // descontar stock si algo falla a la mitad.
+  await db.batch([
+    db.insert(venta).values({
     id: ventaId,
     tallerId,
     numero: ultimo + 1,
@@ -125,9 +150,8 @@ export async function crearVenta(datos: {
     conIva: datos.conIva ?? false,
     total,
     notas: datos.notas?.trim() || null,
-  });
-
-  await db.insert(itemVenta).values(
+    }),
+    db.insert(itemVenta).values(
     items.map((i) => ({
       id: id(),
       ventaId,
@@ -137,19 +161,10 @@ export async function crearVenta(datos: {
       precioUnitario: i.precioUnitario,
       tipo: i.parteId ? null : (i.tipo ?? null),
     }))
-  );
-
-  // Pagada y pendiente ya entregaron el repuesto, así que descuentan
-  // stock — una cotización no debe tocar el inventario todavía.
-  if (yaEntregada) {
-    for (const item of items) {
-      if (!item.parteId) continue;
-      await db
-        .update(parte)
-        .set({ stock: sql`${parte.stock} - ${item.cantidad}` })
-        .where(and(eq(parte.id, item.parteId), eq(parte.tallerId, tallerId)));
-    }
-  }
+  ),
+    // Una cotización no toca el inventario todavía.
+    ...descuentos,
+  ]);
 
   revalidatePath("/panel/ventas");
   revalidatePath("/panel/inventario");

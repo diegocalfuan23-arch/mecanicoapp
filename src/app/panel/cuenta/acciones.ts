@@ -15,6 +15,8 @@ import {
   conversacion,
   mensaje,
   miembroTaller,
+  diagnostico,
+  inspeccion,
 } from "@/db/schema";
 
 async function sesionActual() {
@@ -59,15 +61,16 @@ export async function guardarDatosTaller(datos: {
 /**
  * Derecho de acceso y portabilidad (ley 21.719): todo lo que la app
  * guarda del taller, en un JSON que se puede descargar y llevar.
- */
-/**
- * Trae el taller real, no sesion.user.id directo: para un ayudante
- * eso exportaría una cuenta prácticamente vacía en vez de los datos
- * reales del taller donde trabaja.
+ *
+ * Solo el dueño: incluye los datos y montos de todos los clientes, y un
+ * ayudante sin acceso a Pagos podía llevárselos completos desde acá.
  */
 export async function exportarMisDatos() {
-  await sesionActual();
+  const sesion = await sesionActual();
   const tallerId = await tallerActual();
+  if (tallerId !== sesion.user.id) {
+    throw new Error("Solo el dueño puede descargar los datos del taller.");
+  }
 
   const [cuenta] = await db
     .select({
@@ -164,13 +167,24 @@ export async function eliminarMiCuenta(correoEscrito: string) {
     return { error: "El correo no coincide con el de tu cuenta." };
   }
 
-  const conFotos = await db
-    .select({ fotos: trabajo.fotos })
-    .from(trabajo)
-    .where(eq(trabajo.tallerId, sesion.user.id));
+  const [deOrdenes, deDiagnosticos, deInspecciones, [cuenta]] = await Promise.all([
+    db.select({ fotos: trabajo.fotos }).from(trabajo).where(eq(trabajo.tallerId, tallerId)),
+    db
+      .select({ fotos: diagnostico.fotos, videos: diagnostico.videos, documentos: diagnostico.documentos })
+      .from(diagnostico)
+      .where(eq(diagnostico.tallerId, tallerId)),
+    db
+      .select({ fotos: inspeccion.fotos, videos: inspeccion.videos, documentos: inspeccion.documentos })
+      .from(inspeccion)
+      .where(eq(inspeccion.tallerId, tallerId)),
+    db.select({ logo: user.image }).from(user).where(eq(user.id, tallerId)).limit(1),
+  ]);
 
-  const claves = conFotos
-    .flatMap((t) => t.fotos)
+  const claves = [
+    ...deOrdenes.flatMap((t) => t.fotos),
+    ...[...deDiagnosticos, ...deInspecciones].flatMap((x) => [...x.fotos, ...x.videos, ...x.documentos]),
+    ...(cuenta?.logo ? [cuenta.logo] : []),
+  ]
     .map(claveDeFoto)
     .filter(Boolean);
 
@@ -181,7 +195,7 @@ export async function eliminarMiCuenta(correoEscrito: string) {
       // Si UploadThing falla no se aborta el borrado: dejar la cuenta a
       // medio eliminar sería peor. Queda registrado para revisarlo.
       console.error(
-        `No se pudieron borrar ${claves.length} fotos del taller ${sesion.user.id}`
+        `No se pudieron borrar ${claves.length} archivos del taller ${sesion.user.id}`
       );
     }
   }

@@ -5,6 +5,8 @@ import { eq, and, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { inspeccion, itemInspeccion, cliente, vehiculo } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
+import { enChile } from "@/lib/hora-chile";
+import { sonDelTaller } from "@/lib/pertenencia";
 
 function id() {
   return crypto.randomUUID();
@@ -116,6 +118,13 @@ export async function crearInspeccion(datos: {
 
   const tallerId = await tallerActual();
 
+  if (
+    !(await sonDelTaller("cliente", tallerId, [datos.clienteId])) ||
+    !(await sonDelTaller("vehiculo", tallerId, [datos.vehiculoId]))
+  ) {
+    return { error: "Vuelve a elegir el cliente y el vehículo." };
+  }
+
   const [{ ultimo }] = await db
     .select({
       ultimo: sql<number>`coalesce(max(${inspeccion.numero}), 0)`.mapWith(Number),
@@ -146,7 +155,7 @@ export async function crearInspeccion(datos: {
     conclusiones: datos.conclusiones?.trim() || null,
     contactoNombre: datos.contactoNombre?.trim() || null,
     contactoDireccion: datos.contactoDireccion?.trim() || null,
-    fechaInspeccion: datos.fechaInspeccion ? new Date(datos.fechaInspeccion) : null,
+    fechaInspeccion: datos.fechaInspeccion ? enChile(datos.fechaInspeccion, "12:00") : null,
   });
 
   const items = (datos.items ?? []).filter((i) => i.valor);

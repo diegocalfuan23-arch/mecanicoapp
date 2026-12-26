@@ -35,8 +35,11 @@ type Orden = {
   estadoPago: string;
   metodoPago: string | null;
   cuotas: number | null;
+  manoObra: number;
   manoObraFreno: number;
+  repuestos: number;
   cargoTraslado: number;
+  iva: number;
   total: number;
   abonado: number;
   fecha: Date;
@@ -117,11 +120,13 @@ export function EditarOrden({
     orden.manoObraFreno > 0
   );
   const [mostrarServicios, setMostrarServicios] = useState(false);
-  const [estadoPago, setEstadoPago] = useState(orden.estadoPago || "pagado");
+  const [estadoPago, setEstadoPago] = useState(
+    orden.estadoPago === "pagado" ? "pagado" : "fiado"
+  );
   const [metodoPago, setMetodoPago] = useState(orden.metodoPago ?? "");
   const [cuotas, setCuotas] = useState(orden.cuotas ? String(orden.cuotas) : "");
   const [montoAbonado, setMontoAbonado] = useState("");
-  const [conIva, setConIva] = useState(false);
+  const [conIva, setConIva] = useState(orden.iva > 0);
   const [piezas, setPiezas] = useState<RepuestoUsado[]>([]);
   const [servicios, setServicios] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +152,7 @@ export function EditarOrden({
           precio: String(p.precioUnitario),
           donde: p.dondeSeCompro ?? "",
           parteId: p.parteId,
+          codigo: p.codigo ?? undefined,
         }))
       );
     });
@@ -168,9 +174,15 @@ export function EditarOrden({
   // Mano de obra y Repuestos se precargan sumando los procedimientos,
   // pero quedan editables a mano — pedido real de Tío Lalo: una
   // orden puede cobrarse sin pasar por "Qué se hizo" línea por línea.
-  const [manoObra, setManoObra] = useState("");
-  const [repuestos, setRepuestos] = useState("");
-  const [montosPersonalizados, setMontosPersonalizados] = useState(false);
+  // Una orden ya cerrada parte con lo que se cobró de verdad.
+  const yaCobrada = orden.total > 0;
+  const [manoObra, setManoObra] = useState(
+    yaCobrada && orden.manoObra ? String(orden.manoObra) : ""
+  );
+  const [repuestos, setRepuestos] = useState(
+    yaCobrada && orden.repuestos ? String(orden.repuestos) : ""
+  );
+  const [montosPersonalizados, setMontosPersonalizados] = useState(yaCobrada);
 
   useEffect(() => {
     procedimientosDeOrden(orden.id).then((items) => {

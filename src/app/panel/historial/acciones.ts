@@ -87,12 +87,12 @@ export async function buscarVehiculos(
         modelo: vehiculo.modelo,
         anio: vehiculo.anio,
         color: vehiculo.color,
-        propietario: cliente.nombre,
+        // De quién es el auto no se comparte, solo qué se le hizo.
+        propietario: sql<string | null>`null`,
         visitas: sql<number>`count(${trabajo.id})`.mapWith(Number),
         propio: sql<boolean>`false`,
       })
       .from(vehiculo)
-      .leftJoin(cliente, eq(vehiculo.propietarioId, cliente.id))
       .leftJoin(trabajo, eq(trabajo.vehiculoId, vehiculo.id))
       .where(
         and(
@@ -103,7 +103,7 @@ export async function buscarVehiculos(
           sql`upper(replace(replace(${vehiculo.patente}, ' ', ''), '-', '')) = ${patenteLimpia}`
         )
       )
-      .groupBy(vehiculo.id, cliente.nombre)
+      .groupBy(vehiculo.id)
       .limit(5);
   }
 
@@ -199,7 +199,20 @@ export async function fichaVehiculo(vehiculoId: string) {
       )
     : null;
 
-  return { datos, trabajos, gastado, debe, verMontos, esPropio: datos.esPropio };
+  // Lo autorizado es el historial del auto. Quién es el dueño, cómo
+  // contactarlo y las notas del taller no salen de su taller.
+  const visibles = datos.esPropio
+    ? datos
+    : {
+        ...datos,
+        propietario: null,
+        telefono: null,
+        copropietario: null,
+        copropietarioTelefono: null,
+        notas: null,
+      };
+
+  return { datos: visibles, trabajos, gastado, debe, verMontos, esPropio: datos.esPropio };
 }
 
 /**

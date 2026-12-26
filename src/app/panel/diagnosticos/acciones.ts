@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, and, ne, desc, sql } from "drizzle-orm";
+import { eq, and, ne, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { diagnostico, pasoDiagnostico, trabajo, vehiculo } from "@/db/schema";
 import { tallerActual, tienePlan } from "@/lib/taller";
@@ -128,7 +128,21 @@ export async function crearDiagnostico(datos: {
 }
 
 export async function alternarPaso(pasoId: string, hecho: boolean) {
-  await db.update(pasoDiagnostico).set({ hecho }).where(eq(pasoDiagnostico.id, pasoId));
+  const tallerId = await tallerActual();
+
+  // El paso no tiene tallerId propio: se llega a él por su diagnóstico.
+  await db
+    .update(pasoDiagnostico)
+    .set({ hecho })
+    .where(
+      and(
+        eq(pasoDiagnostico.id, pasoId),
+        inArray(
+          pasoDiagnostico.diagnosticoId,
+          db.select({ id: diagnostico.id }).from(diagnostico).where(eq(diagnostico.tallerId, tallerId))
+        )
+      )
+    );
   revalidatePath("/panel/diagnosticos");
   return { ok: true };
 }

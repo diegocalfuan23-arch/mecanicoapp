@@ -7,6 +7,7 @@ import { listarVehiculos } from "@/app/panel/vehiculos/acciones";
 import { listarOrdenes } from "@/app/panel/ordenes/acciones";
 import { listarDeudas } from "@/app/panel/pagos/acciones";
 import { listarPropietarios } from "@/app/panel/propietarios/acciones";
+import { puedeVerPagos } from "@/lib/taller";
 import { pesos, fecha as formatoFecha } from "@/lib/formato";
 
 /**
@@ -99,9 +100,12 @@ const HERRAMIENTAS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
   },
 ];
 
+const SIN_PAGOS = "Quien pregunta no tiene acceso a los pagos: no menciones montos ni deudas.";
+
 async function armarFicha(vehiculoId: string) {
   const ficha = await fichaVehiculo(vehiculoId);
   if (!ficha) return { error: "No se encontró ese vehículo." };
+  const vePagos = await puedeVerPagos();
 
   return {
     patente: ficha.datos.patente,
@@ -119,10 +123,12 @@ async function armarFicha(vehiculoId: string) {
     kilometrajeInicial: ficha.datos.kilometrajeInicial,
     notas: ficha.datos.notas,
     visitas: ficha.trabajos.length,
-    totalGastado: ficha.gastado !== null ? pesos(ficha.gastado) : null,
-    deudaActual: ficha.debe !== null ? pesos(ficha.debe) : null,
+    totalGastado: vePagos && ficha.gastado !== null ? pesos(ficha.gastado) : null,
+    deudaActual: vePagos && ficha.debe !== null ? pesos(ficha.debe) : null,
     nota: ficha.verMontos
-      ? undefined
+      ? vePagos
+        ? undefined
+        : SIN_PAGOS
       : "Este vehículo es de otro taller: lo que cobró es secreto. No menciones plata, solo qué se hizo.",
     trabajos: ficha.trabajos.map((t) => ({
       fecha: t.fecha,
@@ -130,8 +136,8 @@ async function armarFicha(vehiculoId: string) {
       estado: t.estado,
       sintoma: t.sintoma,
       descripcion: t.descripcion,
-      total: t.total !== null ? pesos(t.total) : null,
-      estadoPago: t.estadoPago,
+      total: vePagos && t.total !== null ? pesos(t.total) : null,
+      estadoPago: vePagos ? t.estadoPago : null,
       taller: t.esPropio ? null : t.tallerNombre,
     })),
   };
@@ -186,7 +192,7 @@ async function ejecutar(nombre: string, args: Record<string, string>) {
   }
 
   if (nombre === "listar_ordenes") {
-    const ordenes = await listarOrdenes();
+    const [ordenes, vePagos] = await Promise.all([listarOrdenes(), puedeVerPagos()]);
     return {
       cuantas: ordenes.length,
       ordenes: ordenes.map((o) => ({
@@ -199,13 +205,14 @@ async function ejecutar(nombre: string, args: Record<string, string>) {
         sintoma: o.sintoma,
         descripcion: o.descripcion,
         fecha: formatoFecha(o.fecha),
-        total: o.total > 0 ? pesos(o.total) : null,
-        estadoPago: o.estadoPago,
+        total: vePagos && o.total > 0 ? pesos(o.total) : null,
+        estadoPago: vePagos ? o.estadoPago : null,
       })),
     };
   }
 
   if (nombre === "listar_deudas") {
+    if (!(await puedeVerPagos())) return { nota: SIN_PAGOS };
     const deudas = await listarDeudas();
     const total = deudas.reduce((s, d) => s + (d.total - d.abonado), 0);
     return {
@@ -222,14 +229,14 @@ async function ejecutar(nombre: string, args: Record<string, string>) {
   }
 
   if (nombre === "listar_propietarios") {
-    const duenos = await listarPropietarios();
+    const [duenos, vePagos] = await Promise.all([listarPropietarios(), puedeVerPagos()]);
     return {
       cuantos: duenos.length,
       propietarios: duenos.map((p) => ({
         nombre: p.nombre,
         telefono: p.telefono,
         autos: p.autos,
-        debe: p.deuda > 0 ? pesos(p.deuda) : null,
+        debe: vePagos && p.deuda > 0 ? pesos(p.deuda) : null,
       })),
     };
   }
@@ -295,9 +302,10 @@ export async function POST(req: Request) {
         "ka, cinco, dos' y '4422' se dice 'cuatro, cuatro, dos, dos', " +
         "nunca 'cuarenta y cuatro veintidós' ni agrupando los dígitos.",
     },
-    ...conversacion.map((m) => ({
+    // Solo lo reciente: cada mensaje viejo se vuelve a pagar en cada pregunta.
+    ...conversacion.slice(-20).map((m) => ({
       role: m.rol === "usuario" ? ("user" as const) : ("assistant" as const),
-      content: m.texto,
+      content: String(m.texto).slice(0, 2000),
     })),
   ];
 

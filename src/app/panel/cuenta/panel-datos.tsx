@@ -65,6 +65,7 @@ export function PanelDatos({
 
   return (
     <div className="flex flex-col gap-6">
+      {esDueno && (
       <div className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium">Llevarte tus datos</h2>
         <p className="mt-2 text-[15px] text-muted-foreground">
@@ -81,6 +82,7 @@ export function PanelDatos({
           {exportando ? "Preparando…" : "Descargar mis datos"}
         </Button>
       </div>
+      )}
 
       <div className="rounded-xl border border-destructive/40 bg-card p-6">
         <h2 className="text-lg font-medium">

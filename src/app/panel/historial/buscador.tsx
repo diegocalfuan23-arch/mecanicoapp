@@ -28,6 +28,7 @@ type DatosExternos = {
 
 function formatoFechaCorta(fecha: Date) {
   return new Date(fecha).toLocaleDateString("es-CL", {
+    timeZone: "America/Santiago",
     day: "numeric",
     month: "short",
   });
@@ -395,7 +396,7 @@ export function Buscador({
                     )}
                   </div>
                   <p className="mt-1 text-[13px] text-muted-foreground">
-                    {v.propietario ?? "Sin dueño registrado"}
+                    {v.propietario ?? (v.propio ? "Sin dueño registrado" : "De otro taller")}
                     {v.color ? ` · ${v.color}` : ""}
                   </p>
                 </div>

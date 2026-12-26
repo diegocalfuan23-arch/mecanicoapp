@@ -21,6 +21,7 @@ import {
   type EstadoCita,
   type Modalidad,
 } from "./acciones";
+import { ZONA, diaChile } from "@/lib/hora-chile";
 
 const OTRO = "__otro__";
 
@@ -56,6 +57,7 @@ const COLOR_ESTADO: Record<EstadoCita, string> = {
 
 function horaLocal(fecha: Date) {
   return new Date(fecha).toLocaleTimeString("es-CL", {
+    timeZone: ZONA,
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -477,13 +479,13 @@ export function VistaAgenda({
 
   const citasPorDia = new Map<string, CitaMes[]>();
   for (const c of citasMes) {
-    const clave = diaISO(c.fecha);
+    const clave = diaChile(c.fecha);
     citasPorDia.set(clave, [...(citasPorDia.get(clave) ?? []), c]);
   }
 
   const citasSemanaPorDia = new Map<string, CitaMes[]>();
   for (const c of citasSemana) {
-    const clave = diaISO(c.fecha);
+    const clave = diaChile(c.fecha);
     citasSemanaPorDia.set(clave, [...(citasSemanaPorDia.get(clave) ?? []), c]);
   }
 
