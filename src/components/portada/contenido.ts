@@ -80,15 +80,31 @@ export const semana: { dia: string; numero: number; hoy?: boolean; citas: Bloque
   },
 ];
 
-/** `avance`: cuánto ha pasado desde la última mantención, de 0 a 100. */
-export const mantenciones: { nombre: string; trabajo: string; avance: number; cuando: string; mensajes: Mensaje[] }[] = [
+/** Lo que hace la IA con un cliente después de agendar. */
+export const momentos: { cuando: string; titulo: string; hora: string; mensajes: Mensaje[] }[] = [
   {
-    nombre: "Rosa", trabajo: "Cambio de aceite", avance: 100, cuando: "Hoy",
-    mensajes: [t("Hola, Rosa. Ya pasaron 6 meses del cambio de aceite. ¿Te agendo esta semana?"), c("Verdad, se me había pasado. ¿El jueves?"), t("Jueves a las 9:30. Quedaste agendada.")],
+    cuando: "El día antes", titulo: "Confirma la hora", hora: "Lunes, 18:00",
+    mensajes: [t("Hola, Rosa. Mañana a las 9:30 vemos los frenos de tu Yaris. ¿Vienes?"), c("Sí, voy")],
   },
-  { nombre: "Andrés", trabajo: "Revisión de frenos", avance: 88, cuando: "En 3 semanas", mensajes: [t("Hola, Andrés. Toca revisar los frenos que cambiamos. ¿Te busco una hora?")] },
-  { nombre: "Camila", trabajo: "Afinación", avance: 62, cuando: "En 2 meses", mensajes: [t("Hola, Camila. Va a cumplir un año tu afinación. ¿Te agendo?")] },
-  { nombre: "Jorge", trabajo: "Revisión técnica", avance: 35, cuando: "En 5 meses", mensajes: [t("Hola, Jorge. Se acerca tu revisión técnica. ¿La preparamos?")] },
+  {
+    cuando: "Cuando terminas", titulo: "Avisa que está listo", hora: "Martes, 13:20",
+    mensajes: [t("Tu Yaris está listo. Puedes retirarlo hasta las 19:00."), c("Voy saliendo")],
+  },
+  {
+    cuando: "Al día siguiente", titulo: "Pregunta cómo quedó", hora: "Miércoles, 11:00",
+    mensajes: [t("¿Cómo quedó el Yaris? Del 1 al 5."), c("5, ya no suena"), t("¡Qué bueno! ¿Nos dejas tu reseña en Google?")],
+  },
+  {
+    cuando: "6 meses después", titulo: "La invita a volver", hora: "Julio",
+    mensajes: [t("Hola, Rosa. Toca revisar los frenos. ¿Te agendo esta semana?"), c("Verdad, se me había pasado. ¿El jueves?"), t("Jueves a las 9:30. Quedaste agendada.")],
+  },
+];
+
+/** Precios que el visitante puede cambiar para ver cómo responde la IA. */
+export const servicios = [
+  { nombre: "Scanner", precio: 20000, pregunta: "¿Cuánto sale el scanner?" },
+  { nombre: "Cambio de aceite", precio: 35000, pregunta: "Hola, ¿cuánto cobran por el aceite?" },
+  { nombre: "Revisión de frenos", precio: 15000, pregunta: "¿Cuánto por revisar los frenos?" },
 ];
 
 export type Estado = "Te necesita" | "Agendado" | "Retomado";
@@ -133,17 +149,17 @@ export const avances: { nombre: string; a: Etapa; aviso: string }[] = [
   { nombre: "Carla", a: "Volvió", aviso: "Carla volvió por su mantención" },
 ];
 
-export const consultas: { pregunta: string; respuesta: string; filas: { dato: string; valor: string }[] }[] = [
+export const consultas: { corta: string; pregunta: string; respuesta: string; filas: { dato: string; valor: string }[] }[] = [
   {
-    pregunta: "¿Quién no ha vuelto este año?", respuesta: "3 clientes",
+    corta: "Quién no ha vuelto", pregunta: "¿Quién no ha vuelto este año?", respuesta: "3 clientes",
     filas: [{ dato: "Ignacio", valor: "14 meses" }, { dato: "Sofía", valor: "13 meses" }, { dato: "Raúl", valor: "12 meses" }],
   },
   {
-    pregunta: "¿Quién quedó sin responder?", respuesta: "2 cotizaciones",
+    corta: "Cotizaciones sin respuesta", pregunta: "¿Quién quedó sin responder?", respuesta: "2 cotizaciones",
     filas: [{ dato: "Marcela, amortiguadores", valor: "$280.000" }, { dato: "Tomás, correa", valor: "$120.000" }],
   },
   {
-    pregunta: "¿Qué me piden más?", respuesta: "Frenos",
+    corta: "Lo más pedido", pregunta: "¿Qué me piden más?", respuesta: "Frenos",
     filas: [{ dato: "Frenos", valor: "18 chats" }, { dato: "Aceite", valor: "15 chats" }, { dato: "Scanner", valor: "9 chats" }],
   },
 ];

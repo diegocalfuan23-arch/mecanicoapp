@@ -16,7 +16,7 @@ export function Precio() {
   const usd = Math.round(Math.max(0, chats * meta.respuestasPorChat - meta.gratisAlMes) * meta.usdPorMensaje);
 
   return (
-    <section id="precio" className="px-3 pt-20 sm:px-6 lg:pt-28">
+    <section id="precio" className="px-3 pt-24 sm:px-6 lg:pt-36">
       <div className="mx-auto max-w-[1192px]">
         <h2 className="text-center text-titulo">Elige según tus chats</h2>
         <p className="mt-4 text-center text-xl text-muted-foreground">14 días gratis, sin tarjeta.</p>
@@ -33,11 +33,13 @@ export function Precio() {
             </div>
             <div aria-live="polite" className="flex items-center justify-between gap-5 rounded-[1.25rem] bg-muted px-5 py-4 lg:min-w-[300px]">
               <p className="text-[15px] leading-tight text-muted-foreground">
-                Meta cobra aparte
+                WhatsApp se paga
                 <br />
-                por WhatsApp
+                aparte, a Meta
               </p>
-              <p className="font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums">{usd === 0 ? "Nada" : `US$${numero.format(usd)}`}</p>
+              <p className="font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums">{usd === 0 ? "Nada" : `US$${numero.format(usd)}`}
+                {usd > 0 && <span className="ml-1 text-base font-medium tracking-normal text-muted-foreground">al mes</span>}
+              </p>
             </div>
           </div>
 

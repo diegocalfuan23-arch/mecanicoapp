@@ -38,8 +38,10 @@ export function Bandeja() {
 
   return (
     <section id="por-dentro" className="mx-auto max-w-[1240px] px-3 pt-20 sm:px-6 lg:pt-28">
-      <h2 className="text-center text-titulo">Todas tus conversaciones, ordenadas</h2>
-      <p className="mt-4 px-2 text-center text-xl text-muted-foreground">Si no sabe, no inventa: te avisa. Apaga la IA y responde tú.</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 px-2 sm:px-0">
+        <h2 className="max-w-[14ch] text-titulo">Todas tus conversaciones, ordenadas</h2>
+        <p className="text-xl text-muted-foreground lg:max-w-[22ch]">Apaga la IA cuando quieras y responde tú.</p>
+      </div>
 
       <Tabs.Root defaultValue="luis" className="mt-10 overflow-hidden rounded-[2rem] border bg-background shadow-panel md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
         <Tabs.List activateOnFocus aria-label="Conversaciones" className="grid grid-cols-1 content-start border-b md:border-r md:border-b-0">

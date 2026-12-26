@@ -2,17 +2,15 @@ import type { ComponentProps } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
-  Calendar03Icon,
   CallIcon,
   Cancel01Icon,
   Loading03Icon,
   Menu01Icon,
+  Mic01Icon,
   PlayIcon as Play,
   PlusSignIcon,
   ReloadIcon,
   SentIcon,
-  SmartPhone01Icon,
-  StarIcon as Star,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 
@@ -26,15 +24,13 @@ const crear = (icon: Dibujo) =>
   };
 
 export const AlertaIcono = crear(AlertCircleIcon);
-export const CalendarioIcono = crear(Calendar03Icon);
-export const CelularIcono = crear(SmartPhone01Icon);
 export const CerrarIcono = crear(Cancel01Icon);
 export const CheckIcono = crear(Tick02Icon);
 export const CargandoIcono = crear(Loading03Icon);
 export const EnviarIcono = crear(SentIcon);
-export const EstrellaIcono = crear(Star);
 export const MasIcono = crear(PlusSignIcon);
 export const MenuIcono = crear(Menu01Icon);
+export const MicrofonoIcono = crear(Mic01Icon);
 export const PlayIcono = crear(Play);
 export const TelefonoIcono = crear(CallIcon);
 export const VolverIcono = crear(ReloadIcon);

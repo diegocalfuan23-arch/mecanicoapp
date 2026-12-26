@@ -63,8 +63,8 @@ export function Embudo() {
     .sort((a, b) => b.orden - a.orden);
 
   return (
-    <section ref={seccion} aria-labelledby="titulo-embudo" className="mx-auto max-w-[1240px] px-3 pt-20 sm:px-6 lg:pt-28">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 px-2 sm:px-6">
+    <section ref={seccion} aria-labelledby="titulo-embudo" className="mx-auto max-w-[1240px] px-3 pt-24 sm:px-6 lg:pt-36">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 px-2 sm:px-0">
       <h2 id="titulo-embudo" className="text-titulo">Cada cliente avanza solo</h2>
       <p className="text-xl text-muted-foreground lg:max-w-[22ch]">Ves quién preguntó, quién cotizó y quién viene.</p>
       </div>

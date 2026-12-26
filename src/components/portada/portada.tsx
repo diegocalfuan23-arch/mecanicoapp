@@ -1,15 +1,15 @@
 import type { EnviarSolicitud } from "./solicitud";
 import { Acceso } from "./acceso";
 import { Bandeja } from "./bandeja";
+import { Consulta } from "./consulta";
 import { Embudo } from "./embudo";
 import { Encabezado } from "./encabezado";
-import { Funciones } from "./funciones";
 import { Hero } from "./hero";
-import { Mantencion } from "./mantencion";
 import { Pasos } from "./pasos";
 import { Pie } from "./pie";
 import { Precio } from "./precio";
 import { Preguntas } from "./preguntas";
+import { Seguimiento } from "./seguimiento";
 
 export function Portada({ enviar }: { enviar: EnviarSolicitud }) {
   return (
@@ -18,9 +18,9 @@ export function Portada({ enviar }: { enviar: EnviarSolicitud }) {
       <main>
         <Hero />
         <Bandeja />
+        <Seguimiento />
         <Embudo />
-        <Funciones />
-        <Mantencion />
+        <Consulta />
         <Pasos />
         <Precio />
         <Preguntas />

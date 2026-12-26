@@ -6,7 +6,7 @@ import { MasIcono } from "../icono";
 export function Acordeon({ items }: { items: { p: string; r: string }[] }) {
   return (
     // keepMounted: las respuestas quedan en el HTML para los buscadores
-    <Accordion.Root defaultValue={[0]} keepMounted className="mt-10 grid gap-2.5">
+    <Accordion.Root defaultValue={[0]} keepMounted className="mt-10 grid gap-2.5 lg:mt-0">
       {items.map((x, i) => (
         <Accordion.Item
           key={x.p}
