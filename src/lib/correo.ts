@@ -129,3 +129,36 @@ El enlace sirve por 7 días. Si no esperabas esta invitación, ignora el correo.
     throw new Error("No se pudo enviar el correo.");
   }
 }
+
+/** Aviso interno: alguien pidió su prueba en la portada. */
+export async function avisarInteresado({
+  nombre,
+  taller,
+  whatsapp,
+}: {
+  nombre: string;
+  taller: string;
+  whatsapp: string;
+}) {
+  const para = process.env.CORREO_AVISOS;
+  if (!resend || !para) {
+    console.warn(
+      "[correo] Falta RESEND_API_KEY o CORREO_AVISOS. El interesado quedó guardado, sin aviso."
+    );
+    return;
+  }
+
+  // Solo texto plano: son datos que escribió un desconocido.
+  const { error } = await resend.emails.send({
+    from: REMITENTE,
+    to: para,
+    subject: "Nuevo interesado en MecanicoApp",
+    text: `${nombre}
+${taller}
+${whatsapp}
+
+Escríbele: https://wa.me/${whatsapp.replace("+", "")}`,
+  });
+
+  if (error) console.error("[correo] No se pudo avisar del interesado:", error);
+}
