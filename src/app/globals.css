@@ -202,3 +202,104 @@
     background: transparent;
   }
 }
+
+/* ── Portada ──
+   Tiene su propia paleta (lavanda azulado, siempre clara). Se activa
+   solo cuando la página contiene .portada, así el panel y las páginas
+   de acceso siguen con el ámbar y el modo oscuro de siempre. */
+@theme inline {
+  --font-display: var(--font-funnel-display), system-ui, sans-serif;
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-alerta: var(--alerta);
+  --color-alerta-soft: var(--alerta-soft);
+  --text-hero: clamp(2.7rem, 1.5rem + 4.6vw, 5.4rem);
+  --text-hero--line-height: 1.02;
+  --text-titulo: clamp(2.1rem, 1.5rem + 2.2vw, 3.4rem);
+  --text-titulo--line-height: 1.05;
+  --shadow-panel: 0 1px 2px rgb(var(--sombra) / 0.06), 0 30px 70px -30px rgb(var(--sombra) / 0.34);
+  --shadow-boton: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 8px 20px -8px rgb(var(--sombra) / 0.6);
+  --shadow-puesto: 0 1px 2px rgb(var(--sombra) / 0.07), 0 14px 30px -14px rgb(var(--sombra) / 0.28);
+  --ease-suave: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-mensaje: mensaje 420ms var(--ease-suave) backwards;
+  --animate-late: late 2s ease-in-out infinite;
+
+  @keyframes mensaje {
+    from { opacity: 0.2; transform: translateY(8px); }
+  }
+  @keyframes late {
+    50% { opacity: 0.35; }
+  }
+}
+
+:root:has(.portada) {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --secondary: #ffffff;
+  --secondary-foreground: #14162b;
+  --acento: #434bab;
+  --card: #ffffff;
+  --card-foreground: #14162b;
+  --background: #ffffff;
+  --foreground: #14162b;
+  --primary: #5159c2;
+  --primary-foreground: #ffffff;
+  --muted: #f5f6fc;
+  --muted-foreground: #5b5f7a;
+  --accent: #7d8bf2;
+  --accent-soft: #e7eafe;
+  --accent-ink: #434bab;
+  --aura-1: #d2dcff;
+  --aura-2: #e6dcfc;
+  --aura-3: #d9f0fb;
+  --sombra: 62 66 150;
+  --border: #e4e6f2;
+  --input: #868aa8;
+  --ring: #7d8bf2;
+  --alerta-soft: #ffe7e0;
+  --alerta: #a43c22;
+}
+
+@utility aura {
+  background-image:
+    radial-gradient(48% 52% at 12% 8%, var(--aura-1), transparent 72%),
+    radial-gradient(46% 50% at 90% 4%, var(--aura-2), transparent 72%),
+    radial-gradient(50% 42% at 52% 52%, var(--aura-3), transparent 74%);
+}
+
+.portada {
+  @apply font-(family-name:--font-funnel-sans) text-[17px] leading-normal;
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold tracking-[-0.03em] text-balance;
+  }
+  p,
+  li {
+    @apply text-pretty;
+  }
+  ::selection {
+    @apply bg-accent-soft text-foreground;
+  }
+}
+
+html:has(.portada) {
+  @apply scroll-pt-28;
+
+  /* clip en vez de hidden: con hidden el encabezado fijo deja de pegarse */
+  body {
+    overflow-x: clip;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

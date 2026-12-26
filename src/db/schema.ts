@@ -1159,3 +1159,17 @@ export const itemCompra = pgTable(
   },
   (t) => [index("item_compra_compra_idx").on(t.compraId)]
 );
+
+/* ── Portada ── */
+
+/** Quien pide su prueba en la portada, antes de tener cuenta. */
+export const interesado = pgTable("interesado", {
+  id: text("id").primaryKey(),
+  nombre: text("nombre").notNull(),
+  taller: text("taller").notNull(),
+  // Normalizado a +569XXXXXXXX: una fila por número.
+  whatsapp: text("whatsapp").notNull().unique(),
+  contactado: boolean("contactado").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
